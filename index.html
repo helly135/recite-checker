@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>课文背诵检查</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: #f5f5f0;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .app {
+    background: #fff;
+    border-radius: 16px;
+    border: 0.5px solid rgba(0,0,0,0.1);
+    width: 100%;
+    max-width: 520px;
+    padding: 28px 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 500;
+    color: #2C2C2A;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #888780;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .step-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .step-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #D3D1C7;
+    transition: background 0.3s;
+  }
+  .step-dot.active { background: #378ADD; }
+  .step-dot.done { background: #639922; }
+  .section { display: none; }
+  .section.active { display: block; }
+  label {
+    display: block;
+    font-size: 13px;
+    color: #444441;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  input, select, textarea {
+    width: 100%;
+    border: 0.5px solid rgba(0,0,0,0.2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    color: #2C2C2A;
+    background: #fafafa;
+    margin-bottom: 16px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: rgba(55,138,221,0.5);
+    background: #fff;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 0.5px solid rgba(0,0,0,0.2);
+    background: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    margin-bottom: 10px;
+  }
+  .btn:hover { background: #f5f5f0; }
+  .btn-primary {
+    background: #378ADD;
+    color: #fff;
+    border-color: #185FA5;
+  }
+  .btn-primary:hover { background: #185FA5; }
+  .btn-danger {
+    background: #E24B4A;
+    color: #fff;
+    border-color: #A32D2D;
+  }
+  .btn-danger:hover { background: #A32D2D; }
+  .btn-success {
+    background: #639922;
+    color: #fff;
+    border-color: #27500A;
+  }
+  .btn-success:hover { background: #3B6D11; }
+  .btn-outline {
+    background: transparent;
+    color: #444441;
+  }
+  .catalog-list {
+    max-height: 340px;
+    overflow-y: auto;
+    margin-bottom: 16px;
+    border: 0.5px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+  }
+  .catalog-category {
+    font-size: 12px;
+    font-weight: 500;
+    color: #5F5E5A;
+    padding: 8px 12px 4px;
+    position: sticky;
+    top: 0;
+    background: #f5f5f0;
+    z-index: 1;
+    border-bottom: 0.5px solid rgba(0,0,0,0.08);
+  }
+  .catalog-item {
+    padding: 9px 12px;
+    font-size: 13px;
+    color: #2C2C2A;
+    cursor: pointer;
+    transition: background 0.12s;
+    border-bottom: 0.5px solid rgba(0,0,0,0.05);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .catalog-item:last-child { border-bottom: none; }
+  .catalog-item:hover { background: #E6F1FB; }
+  .catalog-item.selected { background: #D4E8FA; font-weight: 500; }
+  .catalog-item .ci-name { flex: 1; }
+  .catalog-item .ci-author { font-size: 11px; color: #888780; margin-left: 8px; white-space: nowrap; }
+  .tab-bar {
+    display: flex;
+    gap: 0;
+    margin-bottom: 14px;
+    border: 0.5px solid rgba(0,0,0,0.15);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 9px 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: #5F5E5A;
+    cursor: pointer;
+    transition: all 0.12s;
+    background: #fafafa;
+    border: none;
+    border-right: 0.5px solid rgba(0,0,0,0.1);
+    font-family: inherit;
+  }
+  .tab-btn:last-child { border-right: none; }
+  .tab-btn.active { background: #378ADD; color: #fff; }
+  .tab-btn:hover:not(.active) { background: #f0f0eb; }
+  .search-box {
+    width: 100%;
+    border: 0.5px solid rgba(0,0,0,0.2);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #2C2C2A;
+    background: #fafafa;
+    margin-bottom: 12px;
+    outline: none;
+    font-family: inherit;
+  }
+  .search-box:focus { border-color: rgba(55,138,221,0.5); background: #fff; }
+  .selected-info {
+    background: #EAF3DE;
+    border: 0.5px solid #97C459;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: #27500A;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .selected-info .si-title { font-weight: 500; margin-bottom: 4px; }
+  .selected-info .si-detail { font-size: 12px; color: #3B6D11; }
+  .record-area {
+    border: 2px dashed rgba(55,138,221,0.3);
+    border-radius: 12px;
+    padding: 24px 16px;
+    text-align: center;
+    margin-bottom: 16px;
+    background: #E6F1FB20;
+    transition: all 0.2s;
+  }
+  .record-area.recording {
+    border-color: #E24B4A;
+    background: #FCEBEB40;
+    animation: pulse 1.5s infinite;
+  }
+  .record-area.paused {
+    border-color: #EF9F27;
+    background: #FAEEDA40;
+    animation: none;
+  }
+  @keyframes pulse {
+    0%, 100% { border-color: rgba(226,75,74,0.3); }
+    50% { border-color: rgba(226,75,74,0.9); }
+  }
+  .record-btns {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .rec-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: inherit;
+    transition: opacity 0.15s;
+  }
+  .rec-btn:hover { opacity: 0.85; }
+  .rec-btn-icon {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .rec-btn-icon.start { background: #378ADD; }
+  .rec-btn-icon.start:hover { background: #185FA5; }
+  .rec-btn-icon.pause { background: #EF9F27; }
+  .rec-btn-icon.pause:hover { background: #D88B1A; }
+  .rec-btn-icon.stop { background: #E24B4A; }
+  .rec-btn-icon.stop:hover { background: #C93C3B; }
+  .rec-btn-label { font-size: 11px; color: #5F5E5A; }
+  .btn-svg { width: 22px; height: 22px; fill: #fff; }
+  .record-tip { font-size: 13px; color: #888780; }
+  .transcript-box {
+    border: 0.5px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    padding: 12px;
+    min-height: 80px;
+    font-size: 13px;
+    color: #444441;
+    background: #fafafa;
+    margin-bottom: 16px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+  .diff-view {
+    border: 0.5px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 16px;
+    background: #fafafa;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .diff-ok { color: #27500A; }
+  .diff-err { background: #FCEBEB; color: #A32D2D; border-radius: 3px; padding: 0 2px; text-decoration: line-through; }
+  .diff-add { background: #EAF3DE; color: #27500A; border-radius: 3px; padding: 0 2px; }
+  .result-card {
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .result-pass { background: #EAF3DE; border: 0.5px solid #639922; }
+  .result-fail { background: #FCEBEB; border: 0.5px solid #E24B4A; }
+  .result-title { font-size: 20px; font-weight: 500; margin-bottom: 6px; }
+  .result-pass .result-title { color: #27500A; }
+  .result-fail .result-title { color: #A32D2D; }
+  .result-desc { font-size: 13px; }
+  .result-pass .result-desc { color: #3B6D11; }
+  .result-fail .result-desc { color: #791F1F; }
+  .error-count-badge {
+    display: inline-block;
+    font-size: 28px;
+    font-weight: 500;
+    margin: 8px 0;
+  }
+  .records-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-bottom: 16px;
+  }
+  .records-table th {
+    background: #f5f5f0;
+    padding: 8px 6px;
+    text-align: left;
+    font-weight: 500;
+    color: #444441;
+    border-bottom: 0.5px solid rgba(0,0,0,0.1);
+  }
+  .records-table td {
+    padding: 7px 6px;
+    border-bottom: 0.5px solid rgba(0,0,0,0.06);
+    color: #2C2C2A;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .badge-pass { background: #EAF3DE; color: #3B6D11; }
+  .badge-fail { background: #FCEBEB; color: #A32D2D; }
+  .info-chip {
+    display: inline-block;
+    background: #E6F1FB;
+    color: #0C447C;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+  .tip-block {
+    background: #FAEEDA;
+    border: 0.5px solid #EF9F27;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #633806;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .no-support-msg {
+    display: none;
+    background: #FCEBEB;
+    border: 0.5px solid #E24B4A;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #791F1F;
+    margin-bottom: 16px;
+  }
+  .timer {
+    font-size: 12px;
+    color: #E24B4A;
+    font-weight: 500;
+    margin-top: 6px;
+  }
+  .lesson-num {
+    display: inline-block;
+    background: #E6F1FB;
+    color: #185FA5;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-right: 4px;
+  }
+  @media (max-width: 400px) {
+    .app { padding: 20px 14px; }
+    h1 { font-size: 16px; }
+    .catalog-item .ci-author { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>课文背诵检查</h1>
+  <p class="subtitle">语音录入 · 智能比对 · 自动记录</p>
+
+  <div class="step-indicator">
+    <div class="step-dot active" id="dot1"></div>
+    <div class="step-dot" id="dot2"></div>
+    <div class="step-dot" id="dot3"></div>
+    <div class="step-dot" id="dot4"></div>
+  </div>
+
+  <!-- Step 1 -->
+  <div class="section active" id="step1">
+    <label for="studentName">学生姓名</label>
+    <input type="text" id="studentName" placeholder="请输入姓名" autocomplete="off">
+    <input type="hidden" id="textName">
+
+    <div class="tab-bar" id="tabBar">
+      <button class="tab-btn active" onclick="switchMode('catalog')">从目录选择</button>
+      <button class="tab-btn" onclick="switchMode('custom')">自定义课文</button>
+    </div>
+
+    <div id="catalogMode">
+      <input class="search-box" type="text" id="catalogSearch" placeholder="搜索课文名、作者或年级..." oninput="filterCatalog()">
+      <div class="catalog-list" id="catalogList"></div>
+      <div class="selected-info" id="selectedInfo">
+        <div class="si-title" id="siTitle"></div>
+        <div class="si-detail" id="siDetail"></div>
+      </div>
+    </div>
+
+    <div id="customMode" style="display:none">
+      <label for="textNameCustom">课文名称</label>
+      <input type="text" id="textNameCustom" placeholder="例如：静夜思" autocomplete="off">
+      <label for="originalText">课文原文</label>
+      <textarea id="originalText" placeholder="粘贴或输入课文原文..."></textarea>
+    </div>
+
+    <button class="btn btn-primary" onclick="goToRecord()">下一步：开始背诵 →</button>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="section" id="step2">
+    <div class="info-chip" id="infoChip">姓名：— &nbsp;|&nbsp; 课文：—</div>
+    <div class="no-support-msg" id="noSupportMsg">
+      您的浏览器不支持语音识别，请使用 Chrome 或 Edge 浏览器，或手动输入背诵内容。
+    </div>
+    <div class="record-area" id="recordArea">
+      <!-- 初始：显示开始按钮 -->
+      <div id="btnStart">
+        <div class="record-btns">
+          <button class="rec-btn" onclick="startRecording()">
+            <div class="rec-btn-icon start">
+              <svg class="btn-svg" viewBox="0 0 24 24"><path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v6a2 2 0 0 0 4 0V5a2 2 0 0 0-2-2zm7 7a1 1 0 0 1 1 1 8 8 0 0 1-7 7.94V21h2a1 1 0 0 1 0 2H9a1 1 0 0 1 0-2h2v-2.06A8 8 0 0 1 4 12a1 1 0 0 1 2 0 6 6 0 0 0 12 0 1 1 0 0 1 1-1z"/></svg>
+            </div>
+            <span class="rec-btn-label">开始录音</span>
+          </button>
+        </div>
+      </div>
+      <!-- 录音中：暂停 + 停止 -->
+      <div id="btnRecording" style="display:none">
+        <div class="record-btns">
+          <button class="rec-btn" onclick="pauseRecording()">
+            <div class="rec-btn-icon pause">
+              <svg class="btn-svg" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+            </div>
+            <span class="rec-btn-label">暂停</span>
+          </button>
+          <button class="rec-btn" onclick="stopRecording()">
+            <div class="rec-btn-icon stop">
+              <svg class="btn-svg" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </div>
+            <span class="rec-btn-label">停止</span>
+          </button>
+        </div>
+      </div>
+      <!-- 暂停中：继续 + 停止 -->
+      <div id="btnPaused" style="display:none">
+        <div class="record-btns">
+          <button class="rec-btn" onclick="resumeRecording()">
+            <div class="rec-btn-icon start">
+              <svg class="btn-svg" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </div>
+            <span class="rec-btn-label">继续</span>
+          </button>
+          <button class="rec-btn" onclick="stopRecording()">
+            <div class="rec-btn-icon stop">
+              <svg class="btn-svg" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </div>
+            <span class="rec-btn-label">停止</span>
+          </button>
+        </div>
+      </div>
+      <div class="record-tip" id="recordTip">点击开始录音</div>
+      <div class="timer" id="timer"></div>
+    </div>
+    <div class="tip-block">点击「停止」结束录音并检查结果；中途可随时「暂停」和「继续」。</div>
+    <label>识别文本（可手动修改）</label>
+    <div class="transcript-box" id="transcriptBox" contenteditable="true" spellcheck="false">等待录音...</div>
+    <button class="btn btn-primary" id="checkBtn" onclick="startCheck()" style="display:none">开始检查 →</button>
+    <button class="btn btn-outline" onclick="goBack(1)">← 返回修改信息</button>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="section" id="step3">
+    <div class="info-chip" id="infoChip3"></div>
+    <div class="result-card" id="resultCard">
+      <div class="result-title" id="resultTitle"></div>
+      <div class="error-count-badge" id="errorBadge"></div>
+      <div class="result-desc" id="resultDesc"></div>
+    </div>
+    <label>比对详情</label>
+    <div class="diff-view" id="diffView"></div>
+    <button class="btn btn-success" onclick="saveRecord()">保存到记录 ✓</button>
+    <button class="btn btn-outline" onclick="retryRecord()">重新背诵</button>
+    <button class="btn btn-outline" onclick="goBack(1)">← 修改信息</button>
+  </div>
+
+  <!-- Step 4 -->
+  <div class="section" id="step4">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-size:14px;font-weight:500;color:#2C2C2A;">考核记录</div>
+      <span style="font-size:12px;color:#888780" id="recordCount">共 0 条</span>
+    </div>
+    <div id="tableWrap">
+      <table class="records-table" id="recordsTable">
+        <thead><tr><th>时间</th><th>姓名</th><th>课文</th><th>错误数</th><th>结果</th></tr></thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+    </div>
+    <button class="btn btn-success" onclick="exportExcel()" style="margin-top:4px">导出 Excel</button>
+    <button class="btn btn-primary" onclick="newCheck()">新建检查 +</button>
+    <button class="btn btn-outline" onclick="clearRecords()">清空记录</button>
+  </div>
+</div>
+
+<script>
+const PASS_THRESHOLD = 3;
+let recognition = null;
+let recState = 'idle'; // idle | recording | paused
+let timerInterval = null;
+let timerSec = 0;
+let records = JSON.parse(localStorage.getItem('recite_records') || '[]');
+let currentResult = null;
+let currentMode = 'catalog';
+let selectedTextId = null;
+
+// ============================================================
+// 课文数据库 — 按年级分册（人教版）
+// ============================================================
+const CATALOG = [
+
+// ============ 八年级下册 ============
+{cat:'八年级下册', items:[
+  {id:'8-9', num:'9', name:'桃花源记', author:'陶渊明', text:'晋太元中，武陵人捕鱼为业。缘溪行，忘路之远近。忽逢桃花林，夹岸数百步，中无杂树，芳草鲜美，落英缤纷。渔人甚异之，复前行，欲穷其林。\n林尽水源，便得一山，山有小口，仿佛若有光。便舍船，从口入。初极狭，才通人。复行数十步，豁然开朗。土地平旷，屋舍俨然，有良田、美池、桑竹之属。阡陌交通，鸡犬相闻。其中往来种作，男女衣着，悉如外人。黄发垂髫，并怡然自乐。\n见渔人，乃大惊，问所从来。具答之。便要还家，设酒杀鸡作食。村中闻有此人，咸来问讯。自云先世避秦时乱，率妻子邑人来此绝境，不复出焉，遂与外人间隔。问今是何世，乃不知有汉，无论魏晋。此人一一为具言所闻，皆叹惋。余人各复延至其家，皆出酒食。停数日，辞去。此中人语云："不足为外人道也。"\n既出，得其船，便扶向路，处处志之。及郡下，诣太守，说如此。太守即遣人随其往，寻向所志，遂迷，不复得路。\n南阳刘子骥，高尚士也，闻之，欣然规往。未果，寻病终。后遂无问津者。'},
+  {id:'8-10', num:'10', name:'小石潭记', author:'柳宗元', text:'从小丘西行百二十步，隔篁竹，闻水声，如鸣珮环，心乐之。伐竹取道，下见小潭，水尤清冽。全石以为底，近岸，卷石底以出，为坻，为屿，为嵁，为岩。青树翠蔓，蒙络摇缀，参差披拂。\n潭中鱼可百许头，皆若空游无所依，日光下澈，影布石上。佁然不动，俶尔远逝，往来翕忽，似与游者相乐。\n潭西南而望，斗折蛇行，明灭可见。其岸势犬牙差互，不可知其源。\n坐潭上，四面竹树环合，寂寥无人，凄神寒骨，悄怆幽邃。以其境过清，不可久居，乃记之而去。\n同游者：吴武陵，龚古，余弟宗玄。隶而从者，崔氏二小生：曰恕己，曰奉壹。'},
+  {id:'8-11', num:'11', name:'核舟记', author:'魏学洢', text:'明有奇巧人曰王叔远，能以径寸之木，为宫室、器皿、人物，以至鸟兽、木石，罔不因势象形，各具情态。尝贻余核舟一，盖大苏泛赤壁云。\n舟首尾长约八分有奇，高可二黍许。中轩敞者为舱，箬篷覆之。旁开小窗，左右各四，共八扇。启窗而观，雕栏相望焉。闭之，则右刻"山高月小，水落石出"，左刻"清风徐来，水波不兴"，石青糁之。\n船头坐三人，中峨冠而多髯者为东坡，佛印居右，鲁直居左。苏、黄共阅一手卷。东坡右手执卷端，左手抚鲁直背。鲁直左手执卷末，右手指卷，如有所语。东坡现右足，鲁直现左足，各微侧，其两膝相比者，各隐卷底衣褶中。佛印绝类弥勒，袒胸露乳，矫首昂视，神情与苏、黄不属。卧右膝，诎右臂支船，而竖其左膝，左臂挂念珠倚之——珠可历历数也。\n舟尾横卧一楫。楫左右舟子各一人。居右者椎髻仰面，左手倚一衡木，右手攀右趾，若啸呼状。居左者右手执蒲葵扇，左手抚炉，炉上有壶，其人视端容寂，若听茶声然。\n其船背稍夷，则题名其上，文曰"天启壬戌秋日，虞山王毅叔远甫刻"，细若蚊足，钩画了了，其色墨。又用篆章一，文曰"初平山人"，其色丹。\n通计一舟，为人五；为窗八；为箬篷，为楫，为炉，为壶，为手卷，为念珠各一；对联、题名并篆文，为字共三十有四。而计其长曾不盈寸。盖简桃核修狭者为之。嘻，技亦灵怪矣哉！'},
+  {id:'8-12a', num:'12', name:'关雎', author:'《诗经》', text:'关关雎鸠，在河之洲。窈窕淑女，君子好逑。\n参差荇菜，左右流之。窈窕淑女，寤寐求之。\n求之不得，寤寐思服。悠哉悠哉，辗转反侧。\n参差荇菜，左右采之。窈窕淑女，琴瑟友之。\n参差荇菜，左右芼之。窈窕淑女，钟鼓乐之。'},
+  {id:'8-12b', num:'12', name:'蒹葭', author:'《诗经》', text:'蒹葭苍苍，白露为霜。所谓伊人，在水一方。\n溯洄从之，道阻且长。溯游从之，宛在水中央。\n蒹葭萋萋，白露未晞。所谓伊人，在水之湄。\n溯洄从之，道阻且跻。溯游从之，宛在水中坻。\n蒹葭采采，白露未已。所谓伊人，在水之涘。\n溯洄从之，道阻且右。溯游从之，宛在水中沚。'},
+  {id:'8-kw1', num:'课外', name:'式微', author:'《诗经》', text:'式微式微，胡不归？微君之故，胡为乎中露？\n式微式微，胡不归？微君之躬，胡为乎泥中？'},
+  {id:'8-kw2', num:'课外', name:'子衿', author:'《诗经》', text:'青青子衿，悠悠我心。纵我不往，子宁不嗣音？\n青青子佩，悠悠我思。纵我不往，子宁不来？\n挑兮达兮，在城阙兮。一日不见，如三月兮！'},
+  {id:'8-kw3', num:'课外', name:'送杜少府之任蜀州', author:'王勃', text:'城阙辅三秦，风烟望五津。\n与君离别意，同是宦游人。\n海内存知己，天涯若比邻。\n无为在歧路，儿女共沾巾。'},
+  {id:'8-kw4', num:'课外', name:'望洞庭湖赠张丞相', author:'孟浩然', text:'八月湖水平，涵虚混太清。\n气蒸云梦泽，波撼岳阳城。\n欲济无舟楫，端居耻圣明。\n坐观垂钓者，徒有羡鱼情。'},
+  {id:'8-21', num:'21', name:'北冥有鱼', author:'《庄子》', text:'北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。是鸟也，海运则将徙于南冥。南冥者，天池也。\n《齐谐》者，志怪者也。《谐》之言曰："鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里，去以六月息者也。"野马也，尘埃也，生物之以息相吹也。天之苍苍，其正色邪？其远而无所至极邪？其视下也，亦若是则已矣。'},
+  {id:'8-22a', num:'22', name:'虽有嘉肴', author:'《礼记》', text:'虽有嘉肴，弗食，不知其旨也；虽有至道，弗学，不知其善也。是故学然后知不足，教然后知困。知不足，然后能自反也；知困，然后能自强也。故曰：教学相长也。'},
+  {id:'8-22b', num:'22', name:'大道之行也', author:'《礼记》', text:'大道之行也，天下为公。选贤与能，讲信修睦。故人不独亲其亲，不独子其子，使老有所终，壮有所用，幼有所长，矜、寡、孤、独、废疾者皆有所养，男有分，女有归。货恶其弃于地也，不必藏于己；力恶其不出于身也，不必为己。是故谋闭而不兴，盗窃乱贼而不作，故外户而不闭。是谓大同。'},
+  {id:'8-23', num:'23', name:'马说', author:'韩愈', text:'世有伯乐，然后有千里马。千里马常有，而伯乐不常有。故虽有名马，祗辱于奴隶人之手，骈死于槽枥之间，不以千里称也。\n马之千里者，一食或尽粟一石。食马者不知其能千里而食也。是马也，虽有千里之能，食不饱，力不足，才美不外见，且欲与常马等不可得，安求其能千里也？\n策之不以其道，食之不能尽其材，鸣之而不能通其意，执策而临之，曰："天下无马！"呜呼！其真无马邪？其真不知马也！'},
+  {id:'8-24a', num:'24', name:'石壕吏', author:'杜甫', text:'暮投石壕村，有吏夜捉人。老翁逾墙走，老妇出门看。\n吏呼一何怒！妇啼一何苦！\n听妇前致词：三男邺城戍。一男附书至，二男新战死。存者且偷生，死者长已矣！室中更无人，惟有乳下孙。有孙母未去，出入无完裙。老妪力虽衰，请从吏夜归。急应河阳役，犹得备晨炊。\n夜久语声绝，如闻泣幽咽。天明登前途，独与老翁别。'},
+  {id:'8-24b', num:'24', name:'茅屋为秋风所破歌', author:'杜甫', text:'八月秋高风怒号，卷我屋上三重茅。茅飞渡江洒江郊，高者挂罥长林梢，下者飘转沉塘坳。\n南村群童欺我老无力，忍能对面为盗贼。公然抱茅入竹去，唇焦口燥呼不得，归来倚杖自叹息。\n俄顷风定云墨色，秋天漠漠向昏黑。布衾多年冷似铁，娇儿恶卧踏里裂。床头屋漏无干处，雨脚如麻未断绝。自经丧乱少睡眠，长夜沾湿何由彻！\n安得广厦千万间，大庇天下寒士俱欢颜！风雨不动安如山。呜呼！何时眼前突兀见此屋，吾庐独破受冻死亦足！'},
+  {id:'8-24c', num:'24', name:'卖炭翁', author:'白居易', text:'卖炭翁，伐薪烧炭南山中。满面尘灰烟火色，两鬓苍苍十指黑。卖炭得钱何所营？身上衣裳口中食。可怜身上衣正单，心忧炭贱愿天寒。夜来城外一尺雪，晓驾炭车辗冰辙。牛困人饥日已高，市南门外泥中歇。\n翩翩两骑来是谁？黄衣使者白衫儿。手把文书口称敕，回车叱牛牵向北。一车炭，千余斤，宫使驱将惜不得。半匹红绡一丈绫，系向牛头充炭直。'},
+]},
+
+// ============ 七年级上册 ============
+{cat:'七年级上册', items:[
+  {id:'7u1-1', num:'1', name:'春', author:'朱自清', text:'盼望着，盼望着，东风来了，春天的脚步近了。\n一切都像刚睡醒的样子，欣欣然张开了眼。山朗润起来了，水涨起来了，太阳的脸红起来了。\n小草偷偷地从土里钻出来，嫩嫩的，绿绿的。园子里，田野里，瞧去，一大片一大片满是的。坐着，躺着，打两个滚，踢几脚球，赛几趟跑，捉几回迷藏。风轻悄悄的，草软绵绵的。\n桃树、杏树、梨树，你不让我，我不让你，都开满了花赶趟儿。红的像火，粉的像霞，白的像雪。花里带着甜味儿；闭了眼，树上仿佛已经满是桃儿、杏儿、梨儿。花下成千成百的蜜蜂嗡嗡地闹着，大小的蝴蝶飞来飞去。野花遍地是：杂样儿，有名字的，没名字的，散在草丛里，像眼睛，像星星，还眨呀眨的。\n"吹面不寒杨柳风"，不错的，像母亲的手抚摸着你。风里带来些新翻的泥土的气息，混着青草味儿，还有各种花的香，都在微微润湿的空气里酝酿。鸟儿将窠巢安在繁花嫩叶当中，高兴起来了，呼朋引伴地卖弄清脆的喉咙，唱出宛转的曲子，与轻风流水应和着。牛背上牧童的短笛，这时候也成天在嘹亮地响。\n雨是最寻常的，一下就是三两天。可别恼。看，像牛毛，像花针，像细丝，密密地斜织着，人家屋顶上全笼着一层薄烟。树叶儿却绿得发亮，小草儿也青得逼你的眼。傍晚时候，上灯了，一点点黄晕的光，烘托出一片安静而和平的夜。乡下去，小路上，石桥边，有撑起伞慢慢走着的人；还有地里工作的农夫，披着蓑，戴着笠的。他们的草屋，稀稀疏疏的，在雨里静默着。\n天上风筝渐渐多了，地上孩子也多了。城里乡下，家家户户，老老小小，他们也赶趟儿似的，一个个都出来了。舒活舒活筋骨，抖擞抖擞精神，各做各的一份事去。"一年之计在于春"，刚起头儿，有的是工夫，有的是希望。\n春天像刚落地的娃娃，从头到脚都是新的，它生长着。\n春天像小姑娘，花枝招展的，笑着，走着。\n春天像健壮的青年，有铁一般的胳膊和腰脚，领着我们上前去。'},
+  {id:'7u1-2', num:'2', name:'济南的冬天', author:'老舍', text:'对于一个在北平住惯的人，像我，冬天要是不刮风，便觉得是奇迹；济南的冬天是没有风声的。对于一个刚由伦敦回来的人，像我，冬天要能看得见日光，便觉得是怪事；济南的冬天是响晴的。自然，在热带的地方，日光是永远那么毒，响亮的天气，反有点叫人害怕。可是，在北中国的冬天，而能有温晴的天气，济南真得算个宝地。\n设若单单是有阳光，那也算不了出奇。请闭上眼睛想：一个老城，有山有水，全在天底下晒着阳光，暖和安适地睡着，只等春风来把它们唤醒，这是不是理想的境界？小山整把济南围了个圈儿，只有北边缺着点口儿。这一圈小山在冬天特别可爱，好像是把济南放在一个小摇篮里，它们安静不动地低声地说："你们放心吧，这儿准保暖和。"\n最妙的是下点小雪呀。看吧，山上的矮松越发的青黑，树尖上顶着一髻儿白花，好像日本看护妇。山尖全白了，给蓝天镶上一道银边。山坡上，有的地方雪厚点，有的地方草色还露着；这样，一道儿白，一道儿暗黄，给山们穿上一件带水纹的花衣；看着看着，这件花衣好像被风儿吹动，叫你希望看见一点更美的山的肌肤。等到快日落的时候，微黄的阳光斜射在山腰上，那点薄雪好像忽然害了羞，微微露出点粉色。就是下小雪吧，济南是受不住大雪的，那些小山太秀气！'},
+  {id:'7u1-9', num:'9', name:'从百草园到三味书屋', author:'鲁迅', text:'不必说碧绿的菜畦，光滑的石井栏，高大的皂荚树，紫红的桑椹；也不必说鸣蝉在树叶里长吟，肥胖的黄蜂伏在菜花上，轻捷的叫天子忽然从草间直窜向云霄里去了。单是周围的短短的泥墙根一带，就有无限趣味。油蛉在这里低唱，蟋蟀们在这里弹琴。翻开断砖来，有时会遇见蜈蚣；还有斑蝥，倘若用手指按住它的脊梁，便会拍的一声，从后窍喷出一阵烟雾。何首乌藤和木莲藤缠络着，木莲有莲房一般的果实，何首乌有拥肿的根。有人说，何首乌根是有像人形的，吃了便可以成仙，我于是常常拔它起来，牵连不断地拔起来，也曾因此弄坏了泥墙，却从来没有见过有一块根像人样。如果不怕刺，还可以摘到覆盆子，像小珊瑚珠攒成的小球，又酸又甜，色味都比桑椹要好得远。'},
+  {id:'7u1-11', num:'11', name:'论语十二章', author:'《论语》', text:'子曰："学而时习之，不亦说乎？有朋自远方来，不亦乐乎？人不知而不愠，不亦君子乎？"\n曾子曰："吾日三省吾身：为人谋而不忠乎？与朋友交而不信乎？传不习乎？"\n子曰："吾十有五而志于学，三十而立，四十而不惑，五十而知天命，六十而耳顺，七十而从心所欲，不逾矩。"\n子曰："温故而知新，可以为师矣。"\n子曰："学而不思则罔，思而不学则殆。"\n子曰："贤哉，回也！一箪食，一瓢饮，在陋巷，人不堪其忧，回也不改其乐。贤哉，回也！"\n子曰："知之者不如好之者，好之者不如乐之者。"\n子曰："饭疏食，饮水，曲肱而枕之，乐亦在其中矣。不义而富且贵，于我如浮云。"\n子曰："三人行，必有我师焉。择其善者而从之，其不善者而改之。"\n子在川上曰："逝者如斯夫，不舍昼夜。"\n子曰："三军可夺帅也，匹夫不可夺志也。"\n子夏曰："博学而笃志，切问而近思，仁在其中矣。"'},
+  {id:'7u1-4', num:'课外', name:'观沧海', author:'曹操', text:'东临碣石，以观沧海。\n水何澹澹，山岛竦峙。\n树木丛生，百草丰茂。\n秋风萧瑟，洪波涌起。\n日月之行，若出其中；\n星汉灿烂，若出其里。\n幸甚至哉，歌以咏志。'},
+  {id:'7u1-5', num:'课外', name:'次北固山下', author:'王湾', text:'客路青山外，行舟绿水前。\n潮平两岸阔，风正一帆悬。\n海日生残夜，江春入旧年。\n乡书何处达？归雁洛阳边。'},
+  {id:'7u1-6', num:'课外', name:'天净沙·秋思', author:'马致远', text:'枯藤老树昏鸦，小桥流水人家，古道西风瘦马。夕阳西下，断肠人在天涯。'},
+]},
+
+// ============ 七年级下册 ============
+{cat:'七年级下册', items:[
+  {id:'7u2-16', num:'16', name:'陋室铭', author:'刘禹锡', text:'山不在高，有仙则名。水不在深，有龙则灵。斯是陋室，惟吾德馨。苔痕上阶绿，草色入帘青。谈笑有鸿儒，往来无白丁。可以调素琴，阅金经。无丝竹之乱耳，无案牍之劳形。南阳诸葛庐，西蜀子云亭。孔子云：何陋之有？'},
+  {id:'7u2-17', num:'17', name:'爱莲说', author:'周敦颐', text:'水陆草木之花，可爱者甚蕃。晋陶渊明独爱菊。自李唐来，世人甚爱牡丹。予独爱莲之出淤泥而不染，濯清涟而不妖，中通外直，不蔓不枝，香远益清，亭亭净植，可远观而不可亵玩焉。\n予谓菊，花之隐逸者也；牡丹，花之富贵者也；莲，花之君子者也。噫！菊之爱，陶后鲜有闻。莲之爱，同予者何人？牡丹之爱，宜乎众矣！'},
+  {id:'7u2-kw', num:'课外', name:'己亥杂诗', author:'龚自珍', text:'浩荡离愁白日斜，吟鞭东指即天涯。\n落红不是无情物，化作春泥更护花。'},
+  {id:'7u2-kw2', num:'课外', name:'登幽州台歌', author:'陈子昂', text:'前不见古人，后不见来者。\n念天地之悠悠，独怆然而涕下！'},
+  {id:'7u2-kw3', num:'课外', name:'望岳', author:'杜甫', text:'岱宗夫如何？齐鲁青未了。\n造化钟神秀，阴阳割昏晓。\n荡胸生曾云，决眦入归鸟。\n会当凌绝顶，一览众山小。'},
+  {id:'7u2-kw4', num:'课外', name:'登飞来峰', author:'王安石', text:'飞来山上千寻塔，闻说鸡鸣见日升。\n不畏浮云遮望眼，自缘身在最高层。'},
+  {id:'7u2-kw5', num:'课外', name:'游山西村', author:'陆游', text:'莫笑农家腊酒浑，丰年留客足鸡豚。\n山重水复疑无路，柳暗花明又一村。\n箫鼓追随春社近，衣冠简朴古风存。\n从今若许闲乘月，拄杖无时夜叩门。'},
+  {id:'7u2-kw6', num:'课外', name:'泊秦淮', author:'杜牧', text:'烟笼寒水月笼沙，夜泊秦淮近酒家。\n商女不知亡国恨，隔江犹唱后庭花。'},
+  {id:'7u2-kw7', num:'课外', name:'贾生', author:'李商隐', text:'宣室求贤访逐臣，贾生才调更无伦。\n可怜夜半虚前席，不问苍生问鬼神。'},
+]},
+
+// ============ 八年级上册 ============
+{cat:'八年级上册', items:[
+  {id:'8u1-9', num:'9', name:'三峡', author:'郦道元', text:'自三峡七百里中，两岸连山，略无阙处。重岩叠嶂，隐天蔽日，自非亭午夜分，不见曦月。\n至于夏水襄陵，沿溯阻绝。或王命急宣，有时朝发白帝，暮到江陵，其间千二百里，虽乘奔御风，不以疾也。\n春冬之时，则素湍绿潭，回清倒影，绝巘多生怪柏，悬泉瀑布，飞漱其间，清荣峻茂，良多趣味。\n每至晴初霜旦，林寒涧肃，常有高猿长啸，属引凄异，空谷传响，哀转久绝。故渔者歌曰："巴东三峡巫峡长，猿鸣三声泪沾裳。"'},
+  {id:'8u1-10', num:'10', name:'答谢中书书', author:'陶弘景', text:'山川之美，古来共谈。高峰入云，清流见底。两岸石壁，五色交辉。青林翠竹，四时俱备。晓雾将歇，猿鸟乱鸣；夕日欲颓，沉鳞竞跃。实是欲界之仙都。自康乐以来，未复有能与其奇者。'},
+  {id:'8u1-11', num:'11', name:'记承天寺夜游', author:'苏轼', text:'元丰六年十月十二日夜，解衣欲睡，月色入户，欣然起行。念无与为乐者，遂至承天寺寻张怀民。怀民亦未寝，相与步于中庭。庭下如积水空明，水中藻、荇交横，盖竹柏影也。何夜无月？何处无竹柏？但少闲人如吾两人者耳。'},
+  {id:'8u1-12', num:'12', name:'与朱元思书', author:'吴均', text:'风烟俱净，天山共色。从流飘荡，任意东西。自富阳至桐庐一百许里，奇山异水，天下独绝。\n水皆缥碧，千丈见底。游鱼细石，直视无碍。急湍甚箭，猛浪若奔。\n夹岸高山，皆生寒树，负势竞上，互相轩邈，争高直指，千百成峰。泉水激石，泠泠作响；好鸟相鸣，嘤嘤成韵。蝉则千转不穷，猿则百叫无绝。鸢飞戾天者，望峰息心；经纶世务者，窥谷忘反。横柯上蔽，在昼犹昏；疏条交映，有时见日。'},
+  {id:'8u1-bk', num:'8', name:'背影', author:'朱自清', text:'我与父亲不相见已二年余了，我最不能忘记的是他的背影。\n那年冬天，祖母死了，父亲的差使也交卸了，正是祸不单行的日子。我从北京到徐州，打算跟着父亲奔丧回家。到徐州见着父亲，看见满院狼藉的东西，又想起祖母，不禁簌簌地流下眼泪。父亲说："事已如此，不必难过，好在天无绝人之路！"\n回家变卖典质，父亲还了亏空；又借钱办了丧事。这些日子，家中光景很是惨淡，一半为了丧事，一半为了父亲赋闲。丧事完毕，父亲要到南京谋事，我也要回北京念书，我们便同行。\n到南京时，有朋友约去游逛，勾留了一日；第二日上午便须渡江到浦口，下午上车北去。父亲因为事忙，本已说定不送我，叫旅馆里一个熟识的茶房陪我同去。他再三嘱咐茶房，甚是仔细。但他终于不放心，怕茶房不妥帖；颇踌躇了一会。其实我那年已二十岁，北京已来往过两三次，是没有什么要紧的了。他踌躇了一会，终于决定还是自己送我去。我再三劝他不必去；他只说："不要紧，他们去不好！"\n我们过了江，进了车站。我买票，他忙着照看行李。行李太多，得向脚夫行些小费才可过去。他便又忙着和他们讲价钱。我那时真是聪明过分，总觉他说话不大漂亮，非自己插嘴不可，但他终于讲定了价钱；就送我上车。他给我拣定了靠车门的一张椅子；我将他给我做的紫毛大衣铺好座位。他嘱我路上小心，夜里要警醒些，不要受凉。又嘱托茶房好好照应我。我心里暗笑他的迂；他们只认得钱，托他们只是白托！而且我这样大年纪的人，难道还不能料理自己么？我现在想想，我那时真是太聪明了。'},
+  {id:'8u1-kw', num:'课外', name:'野望', author:'王绩', text:'东皋薄暮望，徙倚欲何依。\n树树皆秋色，山山唯落晖。\n牧人驱犊返，猎马带禽归。\n相顾无相识，长歌怀采薇。'},
+  {id:'8u1-kw2', num:'课外', name:'黄鹤楼', author:'崔颢', text:'昔人已乘黄鹤去，此地空余黄鹤楼。\n黄鹤一去不复返，白云千载空悠悠。\n晴川历历汉阳树，芳草萋萋鹦鹉洲。\n日暮乡关何处是？烟波江上使人愁。'},
+  {id:'8u1-kw3', num:'课外', name:'使至塞上', author:'王维', text:'单车欲问边，属国过居延。\n征蓬出汉塞，归雁入胡天。\n大漠孤烟直，长河落日圆。\n萧关逢候骑，都护在燕然。'},
+  {id:'8u1-kw4', num:'课外', name:'渡荆门送别', author:'李白', text:'渡远荆门外，来从楚国游。\n山随平野尽，江入大荒流。\n月下飞天镜，云生结海楼。\n仍怜故乡水，万里送行舟。'},
+  {id:'8u1-kw5', num:'课外', name:'钱塘湖春行', author:'白居易', text:'孤山寺北贾亭西，水面初平云脚低。\n几处早莺争暖树，谁家新燕啄春泥。\n乱花渐欲迷人眼，浅草才能没马蹄。\n最爱湖东行不足，绿杨阴里白沙堤。'},
+]},
+
+// ============ 九年级上册 ============
+{cat:'九年级上册', items:[
+  {id:'9u1-1', num:'1', name:'沁园春·雪', author:'毛泽东', text:'北国风光，千里冰封，万里雪飘。\n望长城内外，惟余莽莽；大河上下，顿失滔滔。\n山舞银蛇，原驰蜡象，欲与天公试比高。\n须晴日，看红装素裹，分外妖娆。\n江山如此多娇，引无数英雄竞折腰。\n惜秦皇汉武，略输文采；唐宗宋祖，稍逊风骚。\n一代天骄，成吉思汗，只识弯弓射大雕。\n俱往矣，数风流人物，还看今朝。'},
+  {id:'9u1-10', num:'10', name:'岳阳楼记', author:'范仲淹', text:'庆历四年春，滕子京谪守巴陵郡。越明年，政通人和，百废具兴，乃重修岳阳楼，增其旧制，刻唐贤今人诗赋于其上，属予作文以记之。\n予观夫巴陵胜状，在洞庭一湖。衔远山，吞长江，浩浩汤汤，横无际涯；朝晖夕阴，气象万千。此则岳阳楼之大观也，前人之述备矣。然则北通巫峡，南极潇湘，迁客骚人，多会于此，览物之情，得无异乎？\n若夫霪雨霏霏，连月不开，阴风怒号，浊浪排空；日星隐曜，山岳潜形；商旅不行，樯倾楫摧；薄暮冥冥，虎啸猿啼。登斯楼也，则有去国怀乡，忧谗畏讥，满目萧然，感极而悲者矣。\n至若春和景明，波澜不惊，上下天光，一碧万顷；沙鸥翔集，锦鳞游泳；岸芷汀兰，郁郁青青。而或长烟一空，皓月千里，浮光跃金，静影沉璧，渔歌互答，此乐何极！登斯楼也，则有心旷神怡，宠辱偕忘，把酒临风，其喜洋洋者矣。\n嗟夫！予尝求古仁人之心，或异二者之为，何哉？不以物喜，不以己悲；居庙堂之高则忧其民；处江湖之远则忧其君。是进亦忧，退亦忧。然则何时而乐耶？其必曰"先天下之忧而忧，后天下之乐而乐"乎。噫！微斯人，吾谁与归？'},
+  {id:'9u1-11', num:'11', name:'醉翁亭记', author:'欧阳修', text:'环滁皆山也。其西南诸峰，林壑尤美，望之蔚然而深秀者，琅琊也。山行六七里，渐闻水声潺潺而泻出于两峰之间者，酿泉也。峰回路转，有亭翼然临于泉上者，醉翁亭也。作亭者谁？山之僧智仙也。名之者谁？太守自谓也。太守与客来饮于此，饮少辄醉，而年又最高，故自号曰醉翁也。醉翁之意不在酒，在乎山水之间也。山水之乐，得之心而寓之酒也。\n若夫日出而林霏开，云归而岩穴暝，晦明变化者，山间之朝暮也。野芳发而幽香，佳木秀而繁阴，风霜高洁，水落而石出者，山间之四时也。朝而往，暮而归，四时之景不同，而乐亦无穷也。\n至于负者歌于途，行者休于树，前者呼，后者应，伛偻提携，往来而不绝者，滁人游也。临溪而渔，溪深而鱼肥。酿泉为酒，泉香而酒洌；山肴野蔌，杂然而前陈者，太守宴也。宴酣之乐，非丝非竹，射者中，弈者胜，觥筹交错，起坐而喧哗者，众宾欢也。苍颜白发，颓然乎其间者，太守醉也。\n已而夕阳在山，人影散乱，太守归而宾客从也。树林阴翳，鸣声上下，游人去而禽鸟乐也。然而禽鸟知山林之乐，而不知人之乐；人知从太守游而乐，而不知太守之乐其乐也。醉能同其乐，醒能述以文者，太守也。太守谓谁？庐陵欧阳修也。'},
+  {id:'9u1-kw', num:'课外', name:'行路难（其一）', author:'李白', text:'金樽清酒斗十千，玉盘珍羞直万钱。\n停杯投箸不能食，拔剑四顾心茫然。\n欲渡黄河冰塞川，将登太行雪满山。\n闲来垂钓碧溪上，忽复乘舟梦日边。\n行路难，行路难，多歧路，今安在？\n长风破浪会有时，直挂云帆济沧海。'},
+  {id:'9u1-kw2', num:'课外', name:'酬乐天扬州初逢席上见赠', author:'刘禹锡', text:'巴山楚水凄凉地，二十三年弃置身。\n怀旧空吟闻笛赋，到乡翻似烂柯人。\n沉舟侧畔千帆过，病树前头万木春。\n今日听君歌一曲，暂凭杯酒长精神。'},
+  {id:'9u1-kw3', num:'课外', name:'水调歌头', author:'苏轼', text:'丙辰中秋，欢饮达旦，大醉，作此篇，兼怀子由。\n明月几时有？把酒问青天。不知天上宫阙，今夕是何年。我欲乘风归去，又恐琼楼玉宇，高处不胜寒。起舞弄清影，何似在人间。\n转朱阁，低绮户，照无眠。不应有恨，何事长向别时圆？人有悲欢离合，月有阴晴圆缺，此事古难全。但愿人长久，千里共婵娟。'},
+]},
+
+// ============ 九年级下册 ============
+{cat:'九年级下册', items:[
+  {id:'9u2-kw', num:'课外', name:'鱼我所欲也', author:'孟子', text:'鱼，我所欲也；熊掌，亦我所欲也。二者不可得兼，舍鱼而取熊掌者也。生，亦我所欲也；义，亦我所欲也。二者不可得兼，舍生而取义者也。生亦我所欲，所欲有甚于生者，故不为苟得也；死亦我所恶，所恶有甚于死者，故患有所不辟也。如使人之所欲莫甚于生，则凡可以得生者何不用也？使人之所恶莫甚于死者，则凡可以辟患者何不为也？由是则生而有不用也，由是则可以辟患而有不为也。是故所欲有甚于生者，所恶有甚于死者。非独贤者有是心也，人皆有之，贤者能勿丧耳。'},
+  {id:'9u2-kw2', num:'课外', name:'生于忧患，死于安乐', author:'孟子', text:'舜发于畎亩之中，傅说举于版筑之间，胶鬲举于鱼盐之中，管夷吾举于士，孙叔敖举于海，百里奚举于市。\n故天将降大任于是人也，必先苦其心志，劳其筋骨，饿其体肤，空乏其身，行拂乱其所为，所以动心忍性，曾益其所不能。\n人恒过，然后能改；困于心，衡于虑，而后作；征于色，发于声，而后喻。入则无法家拂士，出则无敌国外患者，国恒亡。\n然后知生于忧患而死于安乐也。'},
+  {id:'9u2-kw3', num:'课外', name:'曹刿论战', author:'《左传》', text:'十年春，齐师伐我。公将战。曹刿请见。其乡人曰："肉食者谋之，又何间焉？"刿曰："肉食者鄙，未能远谋。"乃入见。问："何以战？"公曰："衣食所安，弗敢专也，必以分人。"对曰："小惠未遍，民弗从也。"公曰："牺牲玉帛，弗敢加也，必以信。"对曰："小信未孚，神弗福也。"公曰："小大之狱，虽不能察，必以情。"对曰："忠之属也。可以一战。战则请从。"\n公与之乘，战于长勺。公将鼓之。刿曰："未可。"齐人三鼓。刿曰："可矣。"齐师败绩。公将驰之。刿曰："未可。"下视其辙，登轼而望之，曰："可矣。"遂逐齐师。\n既克，公问其故。对曰："夫战，勇气也。一鼓作气，再而衰，三而竭。彼竭我盈，故克之。夫大国，难测也，惧有伏焉。吾视其辙乱，望其旗靡，故逐之。"'},
+  {id:'9u2-kw4', num:'课外', name:'邹忌讽齐王纳谏', author:'《战国策》', text:'邹忌修八尺有余，而形貌昳丽。朝服衣冠，窥镜，谓其妻曰："我孰与城北徐公美？"其妻曰："君美甚，徐公何能及君也？"城北徐公，齐国之美丽者也。忌不自信，而复问其妾曰："吾孰与徐公美？"妾曰："徐公何能及君也？"旦日，客从外来，与坐谈，问之客曰："吾与徐公孰美？"客曰："徐公不若君之美也。"\n明日徐公来，孰视之，自以为不如；窥镜而自视，又弗如远甚。暮寝而思之，曰："吾妻之美我者，私我也；妾之美我者，畏我也；客之美我者，欲有求于我。"\n于是入朝见威王，曰："臣诚知不如徐公美。臣之妻私臣，臣之妾畏臣，臣之客欲有求于臣，皆以美于徐公。今齐地方千里，百二十城，宫妇左右莫不私王，朝廷之臣莫不畏王，四境之内莫不有求于王：由此观之，王之蔽甚矣。"\n王曰："善。"乃下令："群臣吏民能面刺寡人之过者，受上赏；上书谏寡人者，受中赏；能谤讥于市朝，闻寡人之耳者，受下赏。"令初下，群臣进谏，门庭若市；数月之后，时时而间进；期年之后，虽欲言，无可进者。燕、赵、韩、魏闻之，皆朝于齐。此所谓战胜于朝廷。'},
+  {id:'9u2-kw5', num:'课外', name:'出师表', author:'诸葛亮', text:'先帝创业未半而中道崩殂，今天下三分，益州疲弊，此诚危急存亡之秋也。然侍卫之臣不懈于内，忠志之士忘身于外者，盖追先帝之殊遇，欲报之于陛下也。诚宜开张圣听，以光先帝遗德，恢弘志士之气，不宜妄自菲薄，引喻失义，以塞忠谏之路也。\n宫中府中，俱为一体；陟罚臧否，不宜异同。若有作奸犯科及为忠善者，宜付有司论其刑赏，以昭陛下平明之理；不宜偏私，使内外异法也。\n侍中、侍郎郭攸之、费祎、董允等，此皆良实，志虑忠纯，是以先帝简拔以遗陛下：愚以为宫中之事，事无大小，悉以咨之，然后施行，必能裨补阙漏，有所广益。\n将军向宠，性行淑均，晓畅军事，试用于昔日，先帝称之曰"能"，是以众议举宠为督：愚以为营中之事，悉以咨之，必能使行阵和睦，优劣得所。\n亲贤臣，远小人，此先汉所以兴隆也；亲小人，远贤臣，此后汉所以倾颓也。先帝在时，每与臣论此事，未尝不叹息痛恨于桓、灵也。侍中、尚书、长史、参军，此悉贞良死节之臣，愿陛下亲之信之，则汉室之隆，可计日而待也。\n臣本布衣，躬耕于南阳，苟全性命于乱世，不求闻达于诸侯。先帝不以臣卑鄙，猥自枉屈，三顾臣于草庐之中，咨臣以当世之事，由是感激，遂许先帝以驱驰。后值倾覆，受任于败军之际，奉命于危难之间：尔来二十有一年矣。\n先帝知臣谨慎，故临崩寄臣以大事也。受命以来，夙夜忧叹，恐托付不效，以伤先帝之明；故五月渡泸，深入不毛。今南方已定，兵甲已足，当奖率三军，北定中原，庶竭驽钝，攘除奸凶，兴复汉室，还于旧都。此臣所以报先帝而忠陛下之职分也。至于斟酌损益，进尽忠言，则攸之、祎、允之任也。\n愿陛下托臣以讨贼兴复之效，不效，则治臣之罪，以告先帝之灵。若无兴德之言，则责攸之、祎、允等之慢，以彰其咎；陛下亦宜自谋，以咨诹善道，察纳雅言，深追先帝遗诏，臣不胜受恩感激。\n今当远离，临表涕零，不知所言。'},
+  {id:'9u2-kw6', num:'课外', name:'过零丁洋', author:'文天祥', text:'辛苦遭逢起一经，干戈寥落四周星。\n山河破碎风飘絮，身世浮沉雨打萍。\n惶恐滩头说惶恐，零丁洋里叹零丁。\n人生自古谁无死？留取丹心照汗青。'},
+  {id:'9u2-kw7', num:'课外', name:'破阵子·为陈同甫赋壮词以寄之', author:'辛弃疾', text:'醉里挑灯看剑，梦回吹角连营。八百里分麾下炙，五十弦翻塞外声，沙场秋点兵。\n马作的卢飞快，弓如霹雳弦惊。了却君王天下事，赢得生前身后名。可怜白发生！'},
+  {id:'9u2-kw8', num:'课外', name:'南乡子·登京口北固亭有怀', author:'辛弃疾', text:'何处望神州？满眼风光北固楼。千古兴亡多少事？悠悠。不尽长江滚滚流。\n年少万兜鍪，坐断东南战未休。天下英雄谁敌手？曹刘。生子当如孙仲谋。'},
+  {id:'9u2-kw9', num:'课外', name:'满江红', author:'秋瑾', text:'小住京华，早又是，中秋佳节。为篱下，黄花开遍，秋容如拭。四面歌残终破楚，八年风味徒思浙。苦将侬，强派作蛾眉，殊未屑！\n身不得，男儿列。心却比，男儿烈。算平生肝胆，因人常热。俗子胸襟谁识我？英雄末路当磨折。莽红尘，何处觅知音？青衫湿！'},
+]},
+
+// ============ 其他古诗词（小学必背等） ============
+{cat:'其他古诗词', items:[
+  {id:'ot-01', name:'静夜思', author:'李白', text:'床前明月光，疑是地上霜。\n举头望明月，低头思故乡。'},
+  {id:'ot-02', name:'春晓', author:'孟浩然', text:'春眠不觉晓，处处闻啼鸟。\n夜来风雨声，花落知多少。'},
+  {id:'ot-03', name:'咏鹅', author:'骆宾王', text:'鹅，鹅，鹅，曲项向天歌。\n白毛浮绿水，红掌拨清波。'},
+  {id:'ot-04', name:'悯农（其二）', author:'李绅', text:'锄禾日当午，汗滴禾下土。\n谁知盘中餐，粒粒皆辛苦。'},
+  {id:'ot-05', name:'登鹳雀楼', author:'王之涣', text:'白日依山尽，黄河入海流。\n欲穷千里目，更上一层楼。'},
+  {id:'ot-06', name:'望庐山瀑布', author:'李白', text:'日照香炉生紫烟，遥看瀑布挂前川。\n飞流直下三千尺，疑是银河落九天。'},
+  {id:'ot-07', name:'绝句', author:'杜甫', text:'两个黄鹂鸣翠柳，一行白鹭上青天。\n窗含西岭千秋雪，门泊东吴万里船。'},
+  {id:'ot-08', name:'江雪', author:'柳宗元', text:'千山鸟飞绝，万径人踪灭。\n孤舟蓑笠翁，独钓寒江雪。'},
+  {id:'ot-09', name:'题西林壁', author:'苏轼', text:'横看成岭侧成峰，远近高低各不同。\n不识庐山真面目，只缘身在此山中。'},
+  {id:'ot-10', name:'出塞', author:'王昌龄', text:'秦时明月汉时关，万里长征人未还。\n但使龙城飞将在，不教胡马度阴山。'},
+  {id:'ot-11', name:'示儿', author:'陆游', text:'死去元知万事空，但悲不见九州同。\n王师北定中原日，家祭无忘告乃翁。'},
+  {id:'ot-12', name:'石灰吟', author:'于谦', text:'千锤万凿出深山，烈火焚烧若等闲。\n粉骨碎身浑不怕，要留清白在人间。'},
+  {id:'ot-13', name:'竹石', author:'郑燮', text:'咬定青山不放松，立根原在破岩中。\n千磨万击还坚劲，任尔东西南北风。'},
+  {id:'ot-14', name:'游子吟', author:'孟郊', text:'慈母手中线，游子身上衣。\n临行密密缝，意恐迟迟归。\n谁言寸草心，报得三春晖。'},
+  {id:'ot-15', name:'闻官军收河南河北', author:'杜甫', text:'剑外忽传收蓟北，初闻涕泪满衣裳。\n却看妻子愁何在，漫卷诗书喜欲狂。\n白日放歌须纵酒，青春作伴好还乡。\n即从巴峡穿巫峡，便下襄阳向洛阳。'},
+  {id:'ot-16', name:'七步诗', author:'曹植', text:'煮豆持作羹，漉豉以为汁。\n萁在釜下燃，豆在釜中泣。\n本自同根生，相煎何太急？'},
+  {id:'ot-17', name:'凉州词', author:'王翰', text:'葡萄美酒夜光杯，欲饮琵琶马上催。\n醉卧沙场君莫笑，古来征战几人回？'},
+  {id:'ot-18', name:'芙蓉楼送辛渐', author:'王昌龄', text:'寒雨连江夜入吴，平明送客楚山孤。\n洛阳亲友如相问，一片冰心在玉壶。'},
+  {id:'ot-19', name:'送元二使安西', author:'王维', text:'渭城朝雨浥轻尘，客舍青青柳色新。\n劝君更尽一杯酒，西出阳关无故人。'},
+  {id:'ot-20', name:'黄鹤楼送孟浩然之广陵', author:'李白', text:'故人西辞黄鹤楼，烟花三月下扬州。\n孤帆远影碧空尽，唯见长江天际流。'},
+  {id:'ot-21', name:'泊船瓜洲', author:'王安石', text:'京口瓜洲一水间，钟山只隔数重山。\n春风又绿江南岸，明月何时照我还。'},
+  {id:'ot-22', name:'长相思', author:'纳兰性德', text:'山一程，水一程，身向榆关那畔行，夜深千帐灯。\n风一更，雪一更，聒碎乡心梦不成，故园无此声。'},
+  {id:'ot-23', name:'忆江南', author:'白居易', text:'江南好，风景旧曾谙。\n日出江花红胜火，春来江水绿如蓝。\n能不忆江南？'},
+  {id:'ot-24', name:'沁园春·长沙', author:'毛泽东', text:'独立寒秋，湘江北去，橘子洲头。\n看万山红遍，层林尽染；漫江碧透，百舸争流。\n鹰击长空，鱼翔浅底，万类霜天竞自由。\n怅寥廓，问苍茫大地，谁主沉浮？\n携来百侣曾游，忆往昔峥嵘岁月稠。\n恰同学少年，风华正茂；书生意气，挥斥方遒。\n指点江山，激扬文字，粪土当年万户侯。\n曾记否，到中流击水，浪遏飞舟？'},
+  {id:'ot-25', name:'七律·长征', author:'毛泽东', text:'红军不怕远征难，万水千山只等闲。\n五岭逶迤腾细浪，乌蒙磅礴走泥丸。\n金沙水拍云崖暖，大渡桥横铁索寒。\n更喜岷山千里雪，三军过后尽开颜。'},
+  {id:'ot-26', name:'卜算子·咏梅', author:'毛泽东', text:'风雨送春归，飞雪迎春到。已是悬崖百丈冰，犹有花枝俏。\n俏也不争春，只把春来报。待到山花烂漫时，她在丛中笑。'},
+]},
+
+// ============ 其他现代文 ============
+{cat:'其他现代文', items:[
+  {id:'om-01', name:'匆匆', author:'朱自清', text:'燕子去了，有再来的时候；杨柳枯了，有再青的时候；桃花谢了，有再开的时候。但是，聪明的，你告诉我，我们的日子为什么一去不复返呢？是有人偷了他们罢：那是谁？又藏在何处呢？是他们自己逃走了罢：现在又到了哪里呢？\n我不知道他们给了我多少日子；但我的手确乎是渐渐空虚了。在默默里算着，八千多日子已经从我手中溜去；像针尖上一滴水滴在大海里，我的日子滴在时间的流里，没有声音，也没有影子。我不禁头涔涔而泪潸潸了。\n去的尽管去了，来的尽管来着；去来的中间，又怎样地匆匆呢？早上我起来的时候，小屋里射进两三方斜斜的太阳。太阳他有脚啊，轻轻悄悄地挪移了；我也茫茫然跟着旋转。于是——洗手的时候，日子从水盆里过去；吃饭的时候，日子从饭碗里过去；默默时，便从凝然的双眼前过去。我觉察他去的匆匆了，伸出手遮挽时，他又从遮挽着的手边过去，天黑时，我躺在床上，他便伶伶俐俐地从我身上跨过，从我脚边飞去了。等我睁开眼和太阳再见，这算又溜走了一日。我掩着面叹息。但是新来的日子的影儿又开始在叹息里闪过了。\n在逃去如飞的日子里，在千门万户的世界里的我能做些什么呢？只有徘徊罢了，只有匆匆罢了；在八千多日的匆匆里，除徘徊外，又剩些什么呢？过去的日子如轻烟，被微风吹散了，如薄雾，被初阳蒸融了；我留着些什么痕迹呢？我何曾留着像游丝样的痕迹呢？我赤裸裸来到这世界，转眼间也将赤裸裸的回去罢？但不能平的，为什么偏要白白走这一遭啊？\n你聪明的，告诉我，我们的日子为什么一去不复返呢？'},
+  {id:'om-02', name:'荷塘月色', author:'朱自清', text:'这几天心里颇不宁静。今晚在院子里坐着乘凉，忽然想起日日走过的荷塘，在这满月的光里，总该另有一番样子吧。月亮渐渐地升高了，墙外马路上孩子们的欢笑，已经听不见了；妻在屋里拍着闰儿，迷迷糊糊地哼着眠歌。我悄悄地披了大衫，带上门出去。\n沿着荷塘，是一条曲折的小煤屑路。这是一条幽僻的路；白天也少人走，夜晚更加寂寞。荷塘四面，长着许多树，蓊蓊郁郁的。路的一旁，是些杨柳，和一些不知道名字的树。没有月光的晚上，这路上阴森森的，有些怕人。今晚却很好，虽然月光也还是淡淡的。\n曲曲折折的荷塘上面，弥望的是田田的叶子。叶子出水很高，像亭亭的舞女的裙。层层的叶子中间，零星地点缀着些白花，有袅娜地开着的，有羞涩地打着朵儿的；正如一粒粒的明珠，又如碧天里的星星，又如刚出浴的美人。微风过处，送来缕缕清香，仿佛远处高楼上渺茫的歌声似的。这时候叶子与花也有一丝的颤动，像闪电般，霎时传过荷塘的那边去了。叶子本是肩并肩密密地挨着，这便宛然有了一道凝碧的波痕。叶子底下是脉脉的流水，遮住了，不能见一些颜色；而叶子却更见风致了。'},
+  {id:'om-03', name:'故都的秋', author:'郁达夫', text:'秋天，无论在什么地方的秋天，总是好的；可是啊，北国的秋，却特别地来得清，来得静，来得悲凉。我的不远千里，要从杭州赶上青岛，更要从青岛赶上北平来的理由，也不过想饱尝一尝这"秋"，这故都的秋味。\n江南，秋当然也是有的，但草木凋得慢，空气来得润，天的颜色显得淡，并且又时常多雨而少风；一个人夹在苏州上海杭州，或厦门香港广州的市民中间，混混沌沌地过去，只能感到一点点清凉，秋的味，秋的色，秋的意境与姿态，总看不饱，尝不透，赏玩不到十足。'},
+]},
+
+];
+
+// 扁平化索引
+const ALL_TEXTS = [];
+CATALOG.forEach(cat => cat.items.forEach(item => ALL_TEXTS.push({...item, cat: cat.cat})));
+function getAllTextById(id) { return ALL_TEXTS.find(t => t.id === id); }
+
+function updateDots(step) {
+  for (let i = 1; i <= 4; i++) {
+    const dot = document.getElementById('dot' + i);
+    dot.className = 'step-dot';
+    if (i < step) dot.classList.add('done');
+    else if (i === step) dot.classList.add('active');
+  }
+}
+
+function showStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('step' + i);
+    el.className = 'section' + (i === n ? ' active' : '');
+  }
+  updateDots(n);
+}
+
+function goBack(step) { showStep(step); }
+
+function switchMode(mode) {
+  currentMode = mode;
+  const tabs = document.querySelectorAll('#tabBar .tab-btn');
+  tabs[0].className = 'tab-btn' + (mode==='catalog'?' active':'');
+  tabs[1].className = 'tab-btn' + (mode==='custom'?' active':'');
+  document.getElementById('catalogMode').style.display = mode==='catalog'?'block':'none';
+  document.getElementById('customMode').style.display = mode==='custom'?'block':'none';
+}
+
+function renderCatalog(filter) {
+  const list = document.getElementById('catalogList');
+  const kw = (filter || '').toLowerCase();
+  let html = '';
+  CATALOG.forEach(cat => {
+    const filtered = kw
+      ? cat.items.filter(it => it.name.includes(kw) || it.author.includes(kw) || (it.cat||'').includes(kw) || (it.num||'').includes(kw))
+      : cat.items;
+    if (!filtered.length) return;
+    html += '<div class="catalog-category">' + cat.cat + '</div>';
+    filtered.forEach(it => {
+      const sel = selectedTextId === it.id ? ' selected' : '';
+      const charCount = it.text.replace(/\s/g,'').length;
+      const numTag = it.num ? '<span class="lesson-num">' + it.num + '</span>' : '';
+      html += '<div class="catalog-item' + sel + '" data-id="' + it.id + '" onclick="selectText(\'' + it.id + '\')">'
+        + '<span class="ci-name">' + numTag + it.name + '</span>'
+        + '<span class="ci-author">' + it.author + ' · ' + charCount + '字</span>'
+        + '</div>';
+    });
+  });
+  if (!html) html = '<div style="padding:20px;text-align:center;color:#888780;font-size:13px">未找到匹配的课文</div>';
+  list.innerHTML = html;
+}
+
+function filterCatalog() {
+  renderCatalog(document.getElementById('catalogSearch').value.trim());
+}
+
+function selectText(id) {
+  selectedTextId = id;
+  const it = getAllTextById(id);
+  if (!it) return;
+  document.querySelectorAll('.catalog-item').forEach(el => {
+    el.className = 'catalog-item' + (el.dataset.id === id ? ' selected' : '');
+  });
+  const info = document.getElementById('selectedInfo');
+  info.style.display = 'block';
+  document.getElementById('siTitle').textContent = (it.num ? it.num + '. ' : '') + it.name + '（' + it.author + '）';
+  document.getElementById('siDetail').textContent = it.cat + ' · 共 ' + it.text.replace(/\s/g,'').length + ' 字';
+}
+
+function goToRecord() {
+  const name = document.getElementById('studentName').value.trim();
+  if (!name) { alert('请输入学生姓名'); return; }
+  let textName, original;
+  if (currentMode === 'catalog') {
+    if (!selectedTextId) { alert('请先从目录中选择一篇课文'); return; }
+    const it = getAllTextById(selectedTextId);
+    textName = it.name;
+    original = it.text;
+  } else {
+    textName = document.getElementById('textNameCustom').value.trim();
+    original = document.getElementById('originalText').value.trim();
+    if (!textName) { alert('请输入课文名称'); return; }
+    if (!original) { alert('请输入课文原文'); return; }
+  }
+  document.getElementById('studentName').dataset.val = name;
+  document.getElementById('textName').value = textName;
+  document.getElementById('originalText').value = original;
+  document.getElementById('infoChip').textContent = '姓名：' + name + '  |  课文：' + textName;
+  document.getElementById('transcriptBox').textContent = '等待录音...';
+  document.getElementById('checkBtn').style.display = 'none';
+  recState = 'idle';
+  clearInterval(timerInterval);
+  document.getElementById('timer').textContent = '';
+  showRecBtns('idle');
+  document.getElementById('recordTip').textContent = '点击开始录音';
+  initSpeechRecognition();
+  showStep(2);
+}
+
+function initSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    document.getElementById('noSupportMsg').style.display = 'block';
+    document.getElementById('recordArea').style.display = 'none';
+    document.getElementById('transcriptBox').textContent = '';
+    document.getElementById('transcriptBox').setAttribute('placeholder', '请手动输入背诵内容...');
+    document.getElementById('checkBtn').style.display = 'block';
+    return;
+  }
+  if (recognition) { try { recognition.abort(); } catch(e) {} }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'zh-CN';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  let finalTranscript = '';
+  recognition.onresult = function(e) {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    document.getElementById('transcriptBox').textContent = finalTranscript + interim;
+    if (finalTranscript.trim()) document.getElementById('checkBtn').style.display = 'block';
+  };
+  recognition.onerror = function(e) {
+    if (e.error === 'not-allowed') {
+      alert('麦克风权限被拒绝，请在浏览器设置中允许麦克风访问。');
+      resetToIdle();
+    } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+      console.warn('Speech error:', e.error);
+    }
+  };
+  // 关键：录音中断时自动重连，而不是直接停止
+  recognition.onend = function() {
+    if (recState === 'recording') {
+      try { recognition.start(); } catch(e) {
+        console.warn('Auto-restart failed:', e);
+      }
+    }
+  };
+  recognition._getFinal = () => finalTranscript;
+  recognition._setFinal = (v) => { finalTranscript = v; };
+}
+
+function showRecBtns(state) {
+  document.getElementById('btnStart').style.display = state === 'idle' ? 'block' : 'none';
+  document.getElementById('btnRecording').style.display = state === 'recording' ? 'block' : 'none';
+  document.getElementById('btnPaused').style.display = state === 'paused' ? 'block' : 'none';
+  const area = document.getElementById('recordArea');
+  area.className = 'record-area' + (state === 'recording' ? ' recording' : state === 'paused' ? ' paused' : '');
+}
+
+function resetToIdle() {
+  if (recognition) try { recognition.abort(); } catch(e) {}
+  recState = 'idle';
+  clearInterval(timerInterval);
+  showRecBtns('idle');
+  document.getElementById('recordTip').textContent = '点击开始录音';
+  document.getElementById('timer').textContent = '';
+  const txt = document.getElementById('transcriptBox').textContent.trim();
+  if (txt && txt !== '正在识别...' && txt !== '等待录音...') {
+    document.getElementById('checkBtn').style.display = 'block';
+  }
+}
+
+function startRecording() {
+  if (!recognition) { initSpeechRecognition(); if (!recognition) return; }
+  recState = 'recording';
+  if (recognition) { try { recognition.abort(); } catch(e) {} }
+  recognition._setFinal('');
+  document.getElementById('transcriptBox').textContent = '正在识别...';
+  document.getElementById('checkBtn').style.display = 'none';
+  try { recognition.start(); } catch(e) {
+    console.error('Recognition start error:', e);
+    alert('无法启动语音识别，请手动输入背诵内容。');
+    resetToIdle();
+    return;
+  }
+  showRecBtns('recording');
+  document.getElementById('recordTip').textContent = '录音中…';
+  timerSec = 0;
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timerSec++;
+    const m = Math.floor(timerSec/60).toString().padStart(2,'0');
+    const s = (timerSec%60).toString().padStart(2,'0');
+    document.getElementById('timer').textContent = m + ':' + s;
+  }, 1000);
+}
+
+function pauseRecording() {
+  recState = 'paused';
+  if (recognition) try { recognition.abort(); } catch(e) {}
+  clearInterval(timerInterval);
+  showRecBtns('paused');
+  document.getElementById('recordTip').textContent = '已暂停';
+}
+
+function resumeRecording() {
+  recState = 'recording';
+  try { recognition.start(); } catch(e) {
+    console.error('Recognition resume error:', e);
+    resetToIdle();
+    return;
+  }
+  showRecBtns('recording');
+  document.getElementById('recordTip').textContent = '录音中…';
+  timerInterval = setInterval(() => {
+    timerSec++;
+    const m = Math.floor(timerSec/60).toString().padStart(2,'0');
+    const s = (timerSec%60).toString().padStart(2,'0');
+    document.getElementById('timer').textContent = m + ':' + s;
+  }, 1000);
+}
+
+function stopRecording() {
+  if (recognition) try { recognition.abort(); } catch(e) {}
+  recState = 'idle';
+  clearInterval(timerInterval);
+  showRecBtns('idle');
+  document.getElementById('recordTip').textContent = '录音结束，可重新录音或检查结果';
+  document.getElementById('timer').textContent = '';
+  const txt = document.getElementById('transcriptBox').textContent.trim();
+  if (txt && txt !== '正在识别...' && txt !== '等待录音...') {
+    document.getElementById('checkBtn').style.display = 'block';
+  }
+}
+
+function tokenize(text) {
+  return text.replace(/[\s\n\r\t　，。！？、；：""''《》【】（）……—\u00B7]/g, '').split('');
+}
+
+function levenshteinDiff(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({length: m+1}, (_,i) => Array.from({length: n+1}, (_,j) => i||j ? (i?i:j) : 0));
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++) {
+      if (a[i-1] === b[j-1]) dp[i][j] = dp[i-1][j-1];
+      else dp[i][j] = 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+    }
+  const ops = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i-1] === b[j-1]) { ops.unshift({type:'ok', ch:a[i-1]}); i--; j--; }
+    else if (j > 0 && (i === 0 || dp[i][j-1] <= dp[i-1][j] && dp[i][j-1] <= dp[i-1][j-1])) { ops.unshift({type:'ins', ch:b[j-1]}); j--; }
+    else if (i > 0 && (j === 0 || dp[i-1][j] <= dp[i][j-1] && dp[i-1][j] <= dp[i-1][j-1])) { ops.unshift({type:'del', ch:a[i-1]}); i--; }
+    else { ops.unshift({type:'sub', from:a[i-1], to:b[j-1]}); i--; j--; }
+  }
+  return { distance: dp[m][n], ops };
+}
+
+function startCheck() {
+  const original = document.getElementById('originalText').value.trim();
+  const spoken = document.getElementById('transcriptBox').textContent.trim();
+  if (!spoken || spoken === '等待录音...' || spoken === '正在识别...') { alert('请先完成背诵录入'); return; }
+  const origTokens = tokenize(original);
+  const spokenTokens = tokenize(spoken);
+  const { distance, ops } = levenshteinDiff(origTokens, spokenTokens);
+  let errCount = 0;
+  ops.forEach(op => { if (op.type === 'sub' || op.type === 'del') errCount++; });
+  const pass = errCount < PASS_THRESHOLD;
+  currentResult = {
+    name: document.getElementById('studentName').value.trim(),
+    textName: document.getElementById('textName').value.trim(),
+    original, spoken, errCount, pass,
+    time: new Date().toLocaleString('zh-CN', {hour12:false}),
+    ops
+  };
+  const card = document.getElementById('resultCard');
+  card.className = 'result-card ' + (pass ? 'result-pass' : 'result-fail');
+  document.getElementById('resultTitle').textContent = pass ? '通过' : '未通过';
+  document.getElementById('errorBadge').textContent = errCount + ' 处错误';
+  document.getElementById('resultDesc').textContent = pass
+    ? '错误数少于 ' + PASS_THRESHOLD + ' 处，背诵通过！'
+    : '错误数达到 ' + PASS_THRESHOLD + ' 处或以上，请继续练习。';
+  document.getElementById('infoChip3').textContent = '姓名：' + currentResult.name + '  |  课文：' + currentResult.textName;
+  const diffEl = document.getElementById('diffView');
+  let html = '';
+  ops.forEach(op => {
+    if (op.type === 'ok') html += '<span class="diff-ok">' + escHtml(op.ch) + '</span>';
+    else if (op.type === 'del') html += '<span class="diff-err">' + escHtml(op.ch) + '</span>';
+    else if (op.type === 'sub') html += '<span class="diff-err">' + escHtml(op.from) + '</span><span class="diff-add">' + escHtml(op.to) + '</span>';
+    else if (op.type === 'ins') html += '<span class="diff-add">' + escHtml(op.ch) + '</span>';
+  });
+  diffEl.innerHTML = html;
+  showStep(3);
+}
+
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function saveRecord() {
+  if (!currentResult) return;
+  records.push({ time: currentResult.time, name: currentResult.name, textName: currentResult.textName, errCount: currentResult.errCount, pass: currentResult.pass });
+  localStorage.setItem('recite_records', JSON.stringify(records));
+  renderRecords();
+  showStep(4);
+}
+
+function renderRecords() {
+  const tbody = document.getElementById('recordsBody');
+  document.getElementById('recordCount').textContent = '共 ' + records.length + ' 条';
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td style="white-space:nowrap;color:#888780">${r.time}</td>
+      <td>${escHtml(r.name)}</td>
+      <td>${escHtml(r.textName)}</td>
+      <td style="text-align:center">${r.errCount}</td>
+      <td><span class="badge ${r.pass?'badge-pass':'badge-fail'}">${r.pass?'通过':'未通过'}</span></td>
+    </tr>`).reverse().join('');
+}
+
+function retryRecord() {
+  document.getElementById('transcriptBox').textContent = '等待录音...';
+  document.getElementById('checkBtn').style.display = 'none';
+  recState = 'idle';
+  clearInterval(timerInterval);
+  document.getElementById('timer').textContent = '';
+  showRecBtns('idle');
+  document.getElementById('recordTip').textContent = '点击开始录音';
+  initSpeechRecognition();
+  showStep(2);
+}
+
+function newCheck() {
+  document.getElementById('studentName').value = '';
+  document.getElementById('textName').value = '';
+  document.getElementById('originalText').value = '';
+  selectedTextId = null;
+  document.getElementById('selectedInfo').style.display = 'none';
+  document.getElementById('catalogSearch').value = '';
+  renderCatalog();
+  showStep(1);
+}
+
+function clearRecords() {
+  if (!confirm('确认清空所有记录？此操作不可撤销。')) return;
+  records = [];
+  localStorage.removeItem('recite_records');
+  renderRecords();
+}
+
+function exportExcel() {
+  if (!records.length) { alert('暂无记录可导出'); return; }
+  const data = [['时间', '姓名', '课文', '错误数', '结果']];
+  records.forEach(r => { data.push([r.time, r.name, r.textName, r.errCount, r.pass ? '通过' : '未通过']); });
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [{wch:20},{wch:10},{wch:20},{wch:8},{wch:8}];
+  const headerStyle = { font:{bold:true}, fill:{fgColor:{rgb:'EBF3D5'}}, alignment:{horizontal:'center'} };
+  ['A1','B1','C1','D1','E1'].forEach(cell => { if (ws[cell]) ws[cell].s = headerStyle; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '背诵记录');
+  XLSX.writeFile(wb, '课文背诵记录_' + new Date().toLocaleDateString('zh-CN').replace(/\//g,'-') + '.xlsx');
+}
+
+renderCatalog();
+renderRecords();
+</script>
+</body>
+</html>
