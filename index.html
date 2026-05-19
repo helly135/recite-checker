@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>课文背诵检查</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
@@ -380,6 +383,21 @@
     h1 { font-size: 16px; }
     .catalog-item .ci-author { font-size: 10px; }
   }
+  /* 移动端适配 */
+  @media (max-width: 600px) {
+    body { padding: 0 0 32px; align-items: stretch; }
+    .app { border-radius: 0; border: none; box-shadow: none; max-width: 100%; padding: 20px 16px; }
+    .record-btns { gap: 24px; }
+    .rec-btn-icon { width: 60px; height: 60px; }
+    .btn-svg { width: 26px; height: 26px; }
+    .catalog-list { max-height: 50vh; }
+    .result-title { font-size: 18px; }
+    .error-count-badge { font-size: 24px; }
+  }
+  /* iOS 安全区域适配 */
+  @supports (padding-top: env(safe-area-inset-top)) {
+    body { padding-top: env(safe-area-inset-top); padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+  }
 </style>
 </head>
 <body>
@@ -428,7 +446,9 @@
   <div class="section" id="step2">
     <div class="info-chip" id="infoChip">姓名：— &nbsp;|&nbsp; 课文：—</div>
     <div class="no-support-msg" id="noSupportMsg">
-      您的浏览器不支持语音识别，请使用 Chrome 或 Edge 浏览器，或手动输入背诵内容。
+      您的浏览器不支持语音识别。<br>
+      <b>推荐使用 Chrome、Edge 或 Safari 浏览器。</b><br>
+      手机端请确保通过 <b>HTTPS</b> 访问（地址栏有锁图标🔒）。
     </div>
     <div class="record-area" id="recordArea">
       <!-- 初始：显示开始按钮 -->
@@ -546,6 +566,10 @@ const CATALOG = [
   {id:'8-kw2', num:'课外', name:'子衿', author:'《诗经》', text:'青青子衿，悠悠我心。纵我不往，子宁不嗣音？\n青青子佩，悠悠我思。纵我不往，子宁不来？\n挑兮达兮，在城阙兮。一日不见，如三月兮！'},
   {id:'8-kw3', num:'课外', name:'送杜少府之任蜀州', author:'王勃', text:'城阙辅三秦，风烟望五津。\n与君离别意，同是宦游人。\n海内存知己，天涯若比邻。\n无为在歧路，儿女共沾巾。'},
   {id:'8-kw4', num:'课外', name:'望洞庭湖赠张丞相', author:'孟浩然', text:'八月湖水平，涵虚混太清。\n气蒸云梦泽，波撼岳阳城。\n欲济无舟楫，端居耻圣明。\n坐观垂钓者，徒有羡鱼情。'},
+  {id:'8-kw5', num:'课外', name:'题破山寺后禅院', author:'常建', text:'清晨入古寺，初日照高林。\n曲径通幽处，禅房花木深。\n山光悦鸟性，潭影空人心。\n万籁此都寂，但余钟磬音。'},
+  {id:'8-kw6', num:'课外', name:'送友人', author:'李白', text:'青山横北郭，白水绕东城。\n此地一为别，孤蓬万里征。\n浮云游子意，落日故人情。\n挥手自兹去，萧萧班马鸣。'},
+  {id:'8-kw7', num:'课外', name:'卜算子·黄州定慧院寓居作', author:'苏轼', text:'缺月挂疏桐，漏断人初静。\n谁见幽人独往来，缥缈孤鸿影。\n惊起却回头，有恨无人省。\n拣尽寒枝不肯栖，寂寞沙洲冷。'},
+  {id:'8-kw8', num:'课外', name:'卜算子·咏梅', author:'陆游', text:'驿外断桥边，寂寞开无主。\n已是黄昏独自愁，更著风和雨。\n无意苦争春，一任群芳妒。\n零落成泥碾作尘，只有香如故。'},
   {id:'8-21', num:'21', name:'北冥有鱼', author:'《庄子》', text:'北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。鹏之背，不知其几千里也；怒而飞，其翼若垂天之云。是鸟也，海运则将徙于南冥。南冥者，天池也。\n《齐谐》者，志怪者也。《谐》之言曰："鹏之徙于南冥也，水击三千里，抟扶摇而上者九万里，去以六月息者也。"野马也，尘埃也，生物之以息相吹也。天之苍苍，其正色邪？其远而无所至极邪？其视下也，亦若是则已矣。'},
   {id:'8-22a', num:'22', name:'虽有嘉肴', author:'《礼记》', text:'虽有嘉肴，弗食，不知其旨也；虽有至道，弗学，不知其善也。是故学然后知不足，教然后知困。知不足，然后能自反也；知困，然后能自强也。故曰：教学相长也。'},
   {id:'8-22b', num:'22', name:'大道之行也', author:'《礼记》', text:'大道之行也，天下为公。选贤与能，讲信修睦。故人不独亲其亲，不独子其子，使老有所终，壮有所用，幼有所长，矜、寡、孤、独、废疾者皆有所养，男有分，女有归。货恶其弃于地也，不必藏于己；力恶其不出于身也，不必为己。是故谋闭而不兴，盗窃乱贼而不作，故外户而不闭。是谓大同。'},
@@ -759,6 +783,37 @@ function goToRecord() {
   showStep(2);
 }
 
+// 检测浏览器类型
+function getBrowserType() {
+  const ua = navigator.userAgent;
+  if (/Edg\//.test(ua)) return 'edge';
+  if (/Chrome\//.test(ua) && !/Edg\//.test(ua)) return 'chrome';
+  if (/Safari\//.test(ua) && !/Chrome\//.test(ua)) return 'safari';
+  if (/Firefox\//.test(ua)) return 'firefox';
+  return 'other';
+}
+
+// 先请求麦克风权限（必须在用户手势中调用）
+async function ensureMicrophonePermission() {
+  try {
+    // 先请求一次麦克风权限，确保浏览器弹出授权弹窗
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // 立即停止，我们只需要权限
+    stream.getTracks().forEach(t => t.stop());
+    return true;
+  } catch (e) {
+    console.error('Microphone permission error:', e);
+    if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+      alert('麦克风权限被拒绝。\n\n请按以下步骤操作：\n1. 点击地址栏左侧的锁/信息图标\n2. 找到"麦克风"权限，设为"允许"\n3. 刷新页面后重试');
+    } else if (e.name === 'NotFoundError') {
+      alert('未检测到麦克风设备，请确认麦克风已连接。');
+    } else {
+      alert('无法访问麦克风（' + e.name + '）。请确保页面通过 HTTPS 访问，并且已授权麦克风权限。');
+    }
+    return false;
+  }
+}
+
 function initSpeechRecognition() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
@@ -771,16 +826,23 @@ function initSpeechRecognition() {
   }
   if (recognition) { try { recognition.abort(); } catch(e) {} }
   recognition = new SpeechRecognition();
+
+  // 语言设置：中文普通话
   recognition.lang = 'zh-CN';
   recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
+  recognition.maxAlternatives = 3; // 提高候选数量，有助于精度
+
   let finalTranscript = '';
   recognition.onresult = function(e) {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript;
-      else interim += e.results[i][0].transcript;
+      // 优先取第一个候选（置信度最高）
+      if (e.results[i].isFinal) {
+        finalTranscript += e.results[i][0].transcript;
+      } else {
+        interim += e.results[i][0].transcript;
+      }
     }
     document.getElementById('transcriptBox').textContent = finalTranscript + interim;
     if (finalTranscript.trim()) document.getElementById('checkBtn').style.display = 'block';
@@ -789,6 +851,10 @@ function initSpeechRecognition() {
     if (e.error === 'not-allowed') {
       alert('麦克风权限被拒绝，请在浏览器设置中允许麦克风访问。');
       resetToIdle();
+    } else if (e.error === 'service-not-allowed') {
+      // 某些手机浏览器上语音服务不可用
+      alert('当前浏览器不支持语音识别服务。请使用 Chrome、Edge 或 Safari 浏览器，并确保通过 HTTPS 访问。');
+      resetToIdle();
     } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
       console.warn('Speech error:', e.error);
     }
@@ -796,9 +862,14 @@ function initSpeechRecognition() {
   // 关键：录音中断时自动重连，而不是直接停止
   recognition.onend = function() {
     if (recState === 'recording') {
-      try { recognition.start(); } catch(e) {
-        console.warn('Auto-restart failed:', e);
-      }
+      // 短暂延迟后重启，避免某些浏览器上的快速重连失败
+      setTimeout(() => {
+        if (recState === 'recording') {
+          try { recognition.start(); } catch(e) {
+            console.warn('Auto-restart failed:', e);
+          }
+        }
+      }, 100);
     }
   };
   recognition._getFinal = () => finalTranscript;
@@ -826,10 +897,17 @@ function resetToIdle() {
   }
 }
 
-function startRecording() {
+async function startRecording() {
   if (!recognition) { initSpeechRecognition(); if (!recognition) return; }
+  // 先请求麦克风权限
+  document.getElementById('recordTip').textContent = '正在请求麦克风权限…';
+  const hasPermission = await ensureMicrophonePermission();
+  if (!hasPermission) { resetToIdle(); return; }
+
   recState = 'recording';
   if (recognition) { try { recognition.abort(); } catch(e) {} }
+  // 重新初始化以确保使用新的权限
+  initSpeechRecognition();
   recognition._setFinal('');
   document.getElementById('transcriptBox').textContent = '正在识别...';
   document.getElementById('checkBtn').style.display = 'none';
