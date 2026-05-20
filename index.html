@@ -434,6 +434,31 @@
     margin-bottom: 16px;
     line-height: 1.6;
   }
+  .ai-correcting {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px;
+    font-size: 13px;
+    color: #378ADD;
+    margin-bottom: 8px;
+  }
+  .ai-correcting.show { display: flex; }
+  .ai-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid #D4E8FA;
+    border-top-color: #378ADD;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ai-status {
+    font-size: 11px;
+    color: #888780;
+    margin-bottom: 8px;
+    text-align: center;
+  }
   .timer {
     font-size: 12px;
     color: #E24B4A;
@@ -569,6 +594,11 @@
       <div class="timer" id="timer"></div>
     </div>
     <div class="tip-block">点击「停止」结束录音并检查结果；中途可随时「暂停」和「继续」。</div>
+    <div class="ai-correcting" id="aiCorrecting">
+      <div class="ai-spinner"></div>
+      <span>AI 纠错中...</span>
+    </div>
+    <div class="ai-status" id="aiStatus"></div>
     <label>识别文本（语音或手动输入后可修改）</label>
     <div class="transcript-box" id="transcriptBox" contenteditable="true" spellcheck="false">等待录音...</div>
     <div class="manual-input-area" id="manualInputArea">
@@ -1074,6 +1104,43 @@ function stopRecording() {
   const txt = document.getElementById('transcriptBox').textContent.trim();
   if (txt && txt !== '正在识别...' && txt !== '等待录音...') {
     document.getElementById('checkBtn').style.display = 'block';
+    // 自动调用 AI 纠错
+    correctWithAI(txt);
+  }
+}
+
+// AI 纠错：调用 DeepSeek 修正语音识别的同音字/近音字错误
+async function correctWithAI(spokenText) {
+  const original = document.getElementById('originalText').value.trim();
+  if (!original || !spokenText) return;
+
+  const correctingEl = document.getElementById('aiCorrecting');
+  const statusEl = document.getElementById('aiStatus');
+  correctingEl.classList.add('show');
+  statusEl.textContent = '';
+
+  try {
+    const res = await fetch('/api/correct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ original, recognized: spokenText })
+    });
+    const data = await res.json();
+    if (data.corrected && data.corrected !== spokenText) {
+      document.getElementById('transcriptBox').textContent = data.corrected;
+      statusEl.textContent = '已通过 AI 修正识别错误（仍可手动编辑）';
+      statusEl.style.color = '#3B6D11';
+    } else if (data.error) {
+      statusEl.textContent = 'AI 纠错不可用，使用原始识别结果';
+      statusEl.style.color = '#888780';
+    } else {
+      statusEl.textContent = '';
+    }
+  } catch (e) {
+    statusEl.textContent = 'AI 纠错不可用（网络问题），使用原始识别结果';
+    statusEl.style.color = '#888780';
+  } finally {
+    correctingEl.classList.remove('show');
   }
 }
 
