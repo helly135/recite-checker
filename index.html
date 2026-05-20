@@ -411,6 +411,28 @@
     font-size: 12px;
     color: #791F1F;
     margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .no-support-msg b { color: #A32D2D; }
+  .manual-input-area {
+    display: none;
+    margin-bottom: 16px;
+  }
+  .manual-input-area textarea {
+    min-height: 160px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .input-mode-tip {
+    display: none;
+    background: #FAEEDA;
+    border: 0.5px solid #EF9F27;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #633806;
+    margin-bottom: 16px;
+    line-height: 1.6;
   }
   .timer {
     font-size: 12px;
@@ -453,7 +475,7 @@
 <body>
 <div class="app">
   <h1>课文背诵检查</h1>
-  <p class="subtitle">语音录入 · 智能比对 · 自动记录</p>
+  <p class="subtitle">语音录入 · 手动输入 · 智能比对 · 自动记录</p>
 
   <div class="step-indicator">
     <div class="step-dot active" id="dot1"></div>
@@ -495,11 +517,8 @@
   <!-- Step 2 -->
   <div class="section" id="step2">
     <div class="info-chip" id="infoChip">姓名：— &nbsp;|&nbsp; 课文：—</div>
-    <div class="no-support-msg" id="noSupportMsg">
-      您的浏览器不支持语音识别。<br>
-      <b>推荐使用 Chrome、Edge 或 Safari 浏览器。</b><br>
-      手机端请确保通过 <b>HTTPS</b> 访问（地址栏有锁图标🔒）。
-    </div>
+    <div class="no-support-msg" id="noSupportMsg"></div>
+    <div class="input-mode-tip" id="inputModeTip"></div>
     <div class="record-area" id="recordArea">
       <!-- 初始：显示开始按钮 -->
       <div id="btnStart">
@@ -550,8 +569,12 @@
       <div class="timer" id="timer"></div>
     </div>
     <div class="tip-block">点击「停止」结束录音并检查结果；中途可随时「暂停」和「继续」。</div>
-    <label>识别文本（可手动修改）</label>
+    <label>识别文本（语音或手动输入后可修改）</label>
     <div class="transcript-box" id="transcriptBox" contenteditable="true" spellcheck="false">等待录音...</div>
+    <div class="manual-input-area" id="manualInputArea">
+      <label>手动输入背诵内容</label>
+      <textarea id="manualInput" placeholder="请在此输入学生背诵的内容..."></textarea>
+    </div>
     <button class="btn btn-primary" id="checkBtn" onclick="startCheck()" style="display:none">开始检查 →</button>
     <button class="btn btn-outline" onclick="goBack(1)">← 返回修改信息</button>
   </div>
@@ -849,6 +872,9 @@ function goToRecord() {
 // 检测浏览器类型
 function getBrowserType() {
   const ua = navigator.userAgent;
+  if (/MicroMessenger/i.test(ua)) return 'wechat';
+  if (/\bQQ\b/i.test(ua) && !/MQQBrowser/i.test(ua)) return 'qq';
+  if (/MQQBrowser/i.test(ua)) return 'mqq';
   if (/Edg\//.test(ua)) return 'edge';
   if (/Chrome\//.test(ua) && !/Edg\//.test(ua)) return 'chrome';
   if (/Safari\//.test(ua) && !/Chrome\//.test(ua)) return 'safari';
@@ -879,14 +905,35 @@ async function ensureMicrophonePermission() {
 
 function initSpeechRecognition() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const browser = getBrowserType();
+  
   if (!SpeechRecognition) {
-    document.getElementById('noSupportMsg').style.display = 'block';
-    document.getElementById('recordArea').style.display = 'none';
-    document.getElementById('transcriptBox').textContent = '';
-    document.getElementById('transcriptBox').setAttribute('placeholder', '请手动输入背诵内容...');
+    // 语音识别不可用，切换到手动输入模式
+    const noMsg = document.getElementById('noSupportMsg');
+    const tip = document.getElementById('inputModeTip');
+    const recordArea = document.getElementById('recordArea');
+    const manualArea = document.getElementById('manualInputArea');
+    const tipBlock = document.querySelector('#step2 .tip-block');
+    
+    recordArea.style.display = 'none';
+    manualArea.style.display = 'block';
+    if (tipBlock) tipBlock.style.display = 'none';
+    
+    if (browser === 'wechat' || browser === 'qq' || browser === 'mqq') {
+      noMsg.innerHTML = '<b>当前在' + (browser === 'wechat' ? '微信' : 'QQ') + '内打开，不支持语音识别。</b><br>请点击右上角 ··· 选择「在浏览器打开」，然后就可以使用语音功能了。';
+      noMsg.style.display = 'block';
+      tip.innerHTML = '或者你也可以直接在下方输入框中<b>手动输入</b>学生背诵的内容，然后点击「开始检查」。';
+      tip.style.display = 'block';
+    } else {
+      tip.innerHTML = '当前浏览器不支持语音识别，请在下方<b>手动输入</b>学生背诵的内容。推荐使用 Chrome、Edge 或 Safari 浏览器以获得语音功能。';
+      tip.style.display = 'block';
+    }
+    
+    // 手动输入时也显示检查按钮
     document.getElementById('checkBtn').style.display = 'block';
     return;
   }
+  
   if (recognition) { try { recognition.abort(); } catch(e) {} }
   recognition = new SpeechRecognition();
 
@@ -1055,8 +1102,13 @@ function levenshteinDiff(a, b) {
 
 function startCheck() {
   const original = document.getElementById('originalText').value.trim();
-  const spoken = document.getElementById('transcriptBox').textContent.trim();
-  if (!spoken || spoken === '等待录音...' || spoken === '正在识别...') { alert('请先完成背诵录入'); return; }
+  // 优先从语音识别框获取，若无则从手动输入框获取
+  let spoken = document.getElementById('transcriptBox').textContent.trim();
+  if (!spoken || spoken === '等待录音...' || spoken === '正在识别...') {
+    spoken = (document.getElementById('manualInput') || {}).value || '';
+    spoken = spoken.trim();
+  }
+  if (!spoken) { alert('请先完成背诵录入（语音或手动输入）'); return; }
   const origTokens = tokenize(original);
   const spokenTokens = tokenize(spoken);
   const { distance, ops } = levenshteinDiff(origTokens, spokenTokens);
@@ -1144,6 +1196,8 @@ function renderRecords() {
 
 function retryRecord() {
   document.getElementById('transcriptBox').textContent = '等待录音...';
+  const mi = document.getElementById('manualInput');
+  if (mi) mi.value = '';
   document.getElementById('checkBtn').style.display = 'none';
   recState = 'idle';
   clearInterval(timerInterval);
