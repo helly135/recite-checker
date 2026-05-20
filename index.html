@@ -298,6 +298,56 @@
   .result-desc { font-size: 13px; }
   .result-pass .result-desc { color: #3B6D11; }
   .result-fail .result-desc { color: #791F1F; }
+  .feishu-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    border: 0.5px solid rgba(0,0,0,0.15);
+    border-radius: 12px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    z-index: 1000;
+    max-width: 420px;
+    width: 90%;
+    display: none;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+  .feishu-toast.show { display: block; }
+  .feishu-toast-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #2C2C2A;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .feishu-toast-data {
+    background: #f5f5f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: #444441;
+    line-height: 1.7;
+    margin-bottom: 10px;
+    word-break: break-all;
+  }
+  .feishu-toast-btns {
+    display: flex;
+    gap: 8px;
+  }
+  .feishu-toast-btns .btn {
+    margin-bottom: 0;
+    flex: 1;
+    font-size: 13px;
+    padding: 8px 12px;
+  }
   .error-count-badge {
     display: inline-block;
     font-size: 28px;
@@ -517,6 +567,7 @@
     <label>比对详情</label>
     <div class="diff-view" id="diffView"></div>
     <button class="btn btn-success" onclick="saveRecord()">保存到记录 ✓</button>
+    <button class="btn btn-primary" id="feishuBtn" onclick="openFeishu()" style="display:none">填入飞书表格</button>
     <button class="btn btn-outline" onclick="retryRecord()">重新背诵</button>
     <button class="btn btn-outline" onclick="goBack(1)">← 修改信息</button>
   </div>
@@ -536,6 +587,17 @@
     <button class="btn btn-success" onclick="exportExcel()" style="margin-top:4px">导出 Excel</button>
     <button class="btn btn-primary" onclick="newCheck()">新建检查 +</button>
     <button class="btn btn-outline" onclick="clearRecords()">清空记录</button>
+  </div>
+</div>
+
+<!-- 飞书表格提示 -->
+<div class="feishu-toast" id="feishuToast">
+  <div class="feishu-toast-title">📋 请手动填入以下数据到飞书表格</div>
+  <div class="feishu-toast-data" id="feishuData"></div>
+  <div class="feishu-toast-btns">
+    <button class="btn btn-success" onclick="copyFeishuData()">复制数据</button>
+    <button class="btn btn-primary" onclick="window.open('https://xcnosf94lsyk.feishu.cn/base/OuVPbqRb8anewqsqs27cJJUwnOf','_blank')">打开飞书表格</button>
+    <button class="btn btn-outline" onclick="closeFeishuToast()">关闭</button>
   </div>
 </div>
 
@@ -1019,6 +1081,7 @@ function startCheck() {
     ? '错误数少于 ' + threshold + ' 处，' + (isPoem ? '诗歌' : '文章') + '背诵通过！'
     : '错误数达到 ' + threshold + ' 处或以上，请继续练习。';
   document.getElementById('infoChip3').textContent = '姓名：' + currentResult.name + '  |  课文：' + currentResult.textName;
+  document.getElementById('feishuBtn').style.display = pass ? 'block' : 'none';
   const diffEl = document.getElementById('diffView');
   let html = '';
   ops.forEach(op => {
@@ -1032,6 +1095,31 @@ function startCheck() {
 }
 
 function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function openFeishu() {
+  if (!currentResult || !currentResult.pass) return;
+  const data = '姓名：' + currentResult.name + '\n课文：' + currentResult.textName + '\n结果：通过\n错误数：' + currentResult.errCount + ' 处\n时间：' + currentResult.time;
+  document.getElementById('feishuData').textContent = data;
+  document.getElementById('feishuToast').classList.add('show');
+}
+function closeFeishuToast() {
+  document.getElementById('feishuToast').classList.remove('show');
+}
+function copyFeishuData() {
+  const text = document.getElementById('feishuData').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('已复制到剪贴板');
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    alert('已复制到剪贴板');
+  });
+}
 
 function saveRecord() {
   if (!currentResult) return;
